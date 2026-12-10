@@ -1,0 +1,72 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/robocar_hw",
+    "crates/robocar_autonomy",
+    "crates/robocar_core",
+    "crates/robocar_vision",
+    "crates/robocar_audio",
+    "crates/robocar_tflite",
+    "crates/robocar_android",
+    "crates/robocar_sim",
+    "crates/robocar_config",
+    "tools/apkpack",
+]
+# Vendored crates are patches, not members: their own dev-dependencies stay out of Cargo.lock.
+exclude = ["third_party"]
+# robocar_android is the app itself (a cdylib for aarch64-linux-android, built into the APK
+# by scripts/build-apk.sh). Everything else builds and tests on any machine.
+default-members = [
+    "crates/robocar_hw",
+    "crates/robocar_autonomy",
+    "crates/robocar_core",
+    "crates/robocar_vision",
+    "crates/robocar_audio",
+    "crates/robocar_tflite",
+    "crates/robocar_sim",
+    "crates/robocar_config",
+    "tools/apkpack",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "WTFPL"
+rust-version = "1.85"
+
+[workspace.dependencies]
+robocar_hw = { path = "crates/robocar_hw" }
+robocar_autonomy = { path = "crates/robocar_autonomy" }
+robocar_core = { path = "crates/robocar_core" }
+robocar_vision = { path = "crates/robocar_vision" }
+robocar_audio = { path = "crates/robocar_audio" }
+robocar_sim = { path = "crates/robocar_sim" }
+robocar_config = { path = "crates/robocar_config" }
+anyhow = "1"
+libc = "0.2"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
+toml = "0.9"
+
+# tiny_http 0.12.0 with limits on the request head (a header line of any length used to
+# be read into memory): see third_party/tiny_http/ROBOCAR.md.
+[patch.crates-io]
+tiny_http = { path = "third_party/tiny_http" }
+
+# Release builds (the APK's library) are built for size: everything at "s", in one unit
+# with full LTO, symbols stripped. The per-frame code stays at full speed: the camera
+# picture's conversion (robocar_android's media/yuv.rs) and the detector's pre- and
+# post-processing (robocar_vision). The model itself runs in TensorFlow Lite's own library.
+# Stripped library: 5.3 MB with opt-level 3 and thin LTO, 3.9 MB with this.
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[profile.release.package.robocar_android]
+opt-level = 3
+[profile.release.package.robocar_vision]
+opt-level = 3
+

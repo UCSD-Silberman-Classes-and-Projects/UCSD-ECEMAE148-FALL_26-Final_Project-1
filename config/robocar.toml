@@ -1,0 +1,424 @@
+# Robocar configuration (team 1), Android app.
+#
+# This file is packed into the APK. On first start the app copies it to
+#   Android/data/edu.ucsd.robocar/files/robocar.toml
+# on the phone's storage, where you can edit it over USB file transfer from a computer (most
+# file manager apps cannot open Android/data on Android 11 and newer). The file is read once
+# when the app's process starts, and the car keeps running after the screen is closed: after
+# a change, use Settings > Apps > Robocar > Force stop, then open the app again. A table with
+# an error runs on its defaults and the error is shown on the phone's screen.
+#
+# Every key is optional: a missing key keeps the default shown here. An unknown key is an
+# error, so a typo does not go unnoticed.
+
+[vesc]
+# The VESC is on the phone's USB-C port through an OTG adapter (USB host); the app asks for
+# permission to use it the first time it is plugged in.
+#
+# Commands: speed in m/s, steering angle in rad (Ackermann convention). Calibrate the gains
+# for this car.
+speed_to_erpm_gain = 4614.0
+speed_to_erpm_offset = 0.0
+steering_angle_to_servo_gain = -1.2135
+steering_angle_to_servo_offset = 0.5304
+# The servo's range (0..1) and the motor's speed limit (ERPM).
+servo_min = 0.15
+servo_max = 0.85
+max_erpm = 20000.0
+# Stop the motor (brake) if no command arrives for this long (s). The servo keeps its
+# position.
+cmd_timeout = 0.5
+# Telemetry rate (Hz): speed for the odometry, battery voltage.
+poll_rate = 20.0
+# Front-to-rear axle distance (m).
+wheelbase = 0.33
+# Steering by the phone's gyroscope (on a route; by controller: [teleop] gyro_steering).
+# An angle asked for is a circle, a yaw rate at the car's speed; the servo command is
+# corrected until the gyroscope measures that yaw rate (servo trim, play, understeer, a side
+# slope). Not below gyro_steering_min_speed (m/s), not reversing, not while the wheels slip.
+# The correction takes out a steady error at gyro_steering_gain (1/s), is at most
+# gyro_steering_max of half the servo's range, and changes by at most gyro_steering_rate
+# (rad/s).
+gyro_steering = true
+gyro_steering_min_speed = 0.5
+gyro_steering_gain = 3.0
+gyro_steering_max = 0.3
+gyro_steering_rate = 0.5
+# The steady part of the correction while driving straight is the servo's trim: learnt
+# (at most max_trim, rad) and kept across restarts; "reset steering" on the website forgets
+# it. The steering's gain (understeer, the linkage) is learnt from steady turns.
+learn_trim = true
+max_trim = 0.1
+learn_steering_gain = true
+
+[teleop]
+# Any Android gamepad (an Xbox controller paired over Bluetooth): hold LB to drive, RB for
+# turbo, left stick up/down is throttle, right stick left/right is steering, B is the
+# emergency stop. Android maps the buttons itself, so there are no axis numbers to set.
+# At full stick: the speed (m/s), the speed with RB held (m/s), the steering (rad).
+max_speed = 1.0
+turbo_speed = 2.0
+max_steering = 0.4
+invert_throttle = false
+invert_steering = false
+# The car stops when the controller has been silent this long (s) or disconnects.
+joy_timeout = 0.5
+# The steering stick within deadzone (0..1) of the centre is straight ahead.
+deadzone = 0.08
+# By the gyroscope: the stick asks for a circle and the car holds it; with the stick
+# centred the car drives straight and keeps its heading until the stick moves.
+gyro_steering = true
+heading_hold = true
+# Driving from the website's drive page (http://<phone>:8000/drive): hold the joystick or a
+# key to drive, let go to stop, within max_speed, max_steering and deadzone above, the
+# governor limiting as always. No code or password: anyone who can reach the website can
+# drive (false turns the page off; the website's emergency stop stays). The controller with
+# LB held wins over the page, the page over a route. The car stops when the page has sent
+# nothing for web_timeout (s, 0.2 to 1.0; it sends 10 times a second): a tab hidden or
+# closed, the Wi-Fi lost, a phone locked. web_turbo: turbo_speed from the page too.
+web_driving = true
+web_timeout = 0.4
+web_turbo = false
+
+[safety]
+# Car outline relative to the rear axle (m). Measure these on the car.
+half_width = 0.15
+# (margin: the room kept either side of the car.)
+margin = 0.10
+front_x = 0.45
+rear_x = 0.10
+wheelbase = 0.33
+# The steering angle the servo reaches at full lock (rad). From [vesc]:
+# (0.5304 - 0.15) / 1.2135 = 0.31 to the left, (0.85 - 0.5304) / 1.2135 = 0.26 to the
+# right. Measure the turning radius at full lock (wheelbase / tan(angle)) and correct this.
+max_steering = 0.26
+# Always keep this much room (m); brake at decel (m/s^2) after reaction_time (s) plus the
+# age of the camera frame. Cautious until measured on the car.
+stop_distance = 0.35
+decel = 1.0
+reaction_time = 0.5
+# Speed limits forward and reversing, whoever drives (m/s). Shipped at 2.0 (with
+# [teleop] turbo_speed): raise them only once braking has been measured (First drive).
+max_speed = 2.0
+max_reverse = 1.0
+# Speed allowed while the camera is not delivering detections (0 = do not move).
+blind_speed = 0.0
+# The lowest speed the motor controller regulates (m/s): 900 erpm (the VESC's
+# s_pid_min_erpm) / 4614 (speed_to_erpm_gain) = 0.195 m/s.
+min_speed = 0.2
+# Stand this far from a person in the path (m), and go on once the camera has shown the
+# path clear for person_hold (s). estop_at_start: start with the emergency stop engaged.
+person_stop_distance = 3.0
+person_hold = 1.0
+estop_at_start = false
+# Inputs older than these count as missing (s): the camera's detections (blind_speed then
+# applies) and a speed command (the car then stops).
+scan_timeout = 0.5
+cmd_timeout = 0.5
+# Clearance beyond this is reported as this (m).
+max_range = 10.0
+# Without the optional lidar ([lidar]) obstacles are the objects the camera recognises,
+# each a disc of this radius (m) around the point the detector places it at. Walls, kerbs
+# and anything the model does not know are NOT seen. Drive with a hand on the controller.
+person_radius = 0.3
+vehicle_radius = 1.0
+cone_radius = 0.2
+other_radius = 0.3
+# How fast the free room ahead may grow from one frame to the next (m/s), so one missed
+# detection does not let the car lunge forward.
+free_growth_rate = 2.0
+# Told to drive at min_speed or more while the wheels do not turn for this long (s; twice
+# as long uphill): stalled (a kerb, a wall, too steep). The route pauses; by hand the
+# throttle is cut until the stick is let go. 0: off.
+stall_time = 2.0
+# The hardest the car brakes on level ground (m/s^2); decel is the part of it planned with.
+# Downhill (slope from the barometer) gravity takes g*sin(slope) of it: the governor plans
+# with that share of decel and drives at most max_speed times its square root.
+brake_capacity = 3.0
+# Night: the camera exposes longer and a moving picture smears. The speed is limited so that
+# something blur_distance (m) away smears by at most blur_px pixels in one exposure, with a
+# camera of focal_px pixels per radian (500: 640 pixels over 65 degrees): about 1 m/s at
+# 33 ms. In daylight (a few ms) the limit is far above max_speed. At night (and when too
+# dark) night_reaction_time (s) is added to reaction_time: people are found later in a
+# dark, noisy picture.
+blur_px = 4.0
+blur_distance = 4.0
+focal_px = 500.0
+night_reaction_time = 0.3
+# Turning, the camera (about 65 degrees wide) sees less of the car's way; from about 13
+# degrees of steering none of it. false: the part of a turn it does not see is no room, and
+# the speed is limited to what stops within the part it sees (about 1.8 m/s at 5 degrees,
+# 0.7 m/s at 10, stopped from about 13: "turning blind: straighten the wheels"); routes
+# steer no tighter than leaves avoid_min_free of the circle in view. true: unseen is free,
+# as before (only to measure the turning circle at full lock).
+blind_turns = false
+# What the car does about a PERSON the camera sees. "stop" (shipped): stand
+# person_stop_distance back from a person in the path, as always. "around": NO STOP FOR
+# PEOPLE; on a route the car goes around them (avoid_person_margin more room, under
+# [navigator]), and stops and waits once one keeps stepping into its way; by hand, as
+# "obstacle". "obstacle": NO STOP FOR PEOPLE; the car only brakes to stand stop_distance
+# short of one (it will pass a person close by), and a route waits behind them. "ignore":
+# PEOPLE ARE LEFT OUT OF BRAKING AND STEERING: THE CAR WILL DRIVE INTO PEOPLE THE CAMERA
+# SEES. Anything but "stop" is shown on the screen and the website, and said at the start.
+people = "stop"
+# What the car does about a TRAFFIC CONE the camera sees (the model's and the colour
+# detector's). "around" (shipped): brake for it and, on a route, go around it. "obstacle":
+# brake for it only; a route waits behind it. "ignore": CONES ARE LEFT OUT OF BRAKING AND
+# STEERING: THE CAR WILL DRIVE INTO CONES THE CAMERA SEES (shown and said, as above).
+cones = "around"
+
+[navigator]
+# Route files (GPX/KML/GeoJSON/links/lat,lon lists) live in
+# Android/data/edu.ucsd.robocar/files/routes; the phone website stores uploads there.
+# The route loaded at start ("": none); it waits for 'start'.
+route = ""
+# The cruising speed, and the slowest the car slows to in turns and before the end (m/s).
+cruise_speed = 1.2
+min_speed = 0.4
+wheelbase = 0.33
+# Not more than the servo reaches (see max_steering of [safety]).
+max_steering = 0.26
+# Pure pursuit steers towards the point lookahead_min + lookahead_gain * speed (m, s)
+# ahead on the route, at most lookahead_max (m). Arrived within goal_tolerance (m) of the end.
+lookahead_min = 2.0
+lookahead_gain = 1.0
+lookahead_max = 6.0
+goal_tolerance = 2.0
+# Slowing down: before the end of the route (m/s^2), and in turns (sideways, m/s^2).
+decel = 0.8
+max_lateral_accel = 1.5
+# A fix older than this counts as lost (s): the car stands until GPS is back. Phones report
+# about once a second; 3.0 rides out one late fix.
+fix_timeout = 3.0
+# Position and heading come from a Kalman filter over the odometry, the gyroscope, the GPS
+# and the compass (see README, "Following a GPS route").
+# Heading: a calibrated compass gives it before the car moves. Without one, after 'start'
+# the car drives straight at acquire_speed until the GPS course shows which way it points.
+# The course is used above heading_min_speed (Android gives none below about 0.5 m/s).
+# A heading this good (1 sigma, degrees) needs no straight drive: start_heading_error.
+acquire_speed = 0.7
+heading_min_speed = 0.5
+compass = true
+start_heading_error = 15.0
+# The GPS error that wanders slowly: at least gps_bias (m, 1 sigma per axis; more when the
+# phone reports a poorer accuracy), changing over gps_bias_time (s). Phones: 2-3 m, 30-60 s.
+gps_bias = 2.0
+gps_bias_time = 45.0
+# A route waits ("waiting for GPS: +-n m") while the position is worse than this (m, 68 %,
+# like the phone's accuracy), and goes on by itself when it is better. 'start' and 'goto'
+# also wait for settle_fixes good fixes in a row. Driving with the controller is never held.
+max_position_error = 6.0
+settle_fixes = 3
+# Fixes that do not fit the estimate (multipath: 10-40 m off) are not used. Only when they
+# have agreed with each other and not with the estimate for this long (s) is the estimate
+# moved to them (the car was carried, or slipped for long).
+reacquire_time = 8.0
+# 'start' and 'goto' are refused when the route or the point is further from the car than
+# this (m): the wrong file, or latitude and longitude the wrong way round.
+max_route_distance = 500.0
+# When the car is this much further from the route (m) than the nearest it has been since
+# 'start' or 'resume', for 2 s, the route is paused (it cannot steer). 0: never.
+off_route_distance = 10.0
+# A route waits while nobody looks for people: while the detector's model has not seen a
+# frame for 1 s (it is loading, it failed, or the camera stopped). Driving with the
+# controller is not affected.
+require_people_check = true
+# Going around obstacles (traffic cones, parked cars) found on the path within
+# avoid_distance (m; about 0.5 m more while the steering is limited to what the camera
+# sees, [safety] blind_turns).
+avoid_distance = 2.0
+# The speed while going around (m/s; never faster than the route's own speed).
+avoid_speed = 0.6
+# A detour goes no further from the route than this (m, by GPS: keep it above the GPS's
+# wandering error); beyond it the car waits for the way back to clear. Not while it is
+# beside something it has not passed yet: along a row of objects it can follow the row
+# further out, up to off_route_distance, where the route pauses.
+avoid_max_offset = 2.5
+# How far along each steering circle a detour judges the room (m).
+avoid_horizon = 4.0
+# The least free room along a detour's circle (m); also how much of its circle the camera
+# must see for the navigator to steer that tight (with blind_turns = false: 1.0 allows
+# about 10.6 degrees, a 1.8 m circle, at about 0.65 m/s).
+avoid_min_free = 1.0
+# Recording ('record <name>'): a waypoint every record_spacing (m).
+record_spacing = 2.0
+# The car's outline relative to the rear axle (m), as under [safety].
+half_width = 0.15
+# Something counts as in the way of the route when it is within margin of the car's side
+# (m). The way around it keeps avoid_margin beside the car (not less than margin), and
+# avoid_person_margin more around a person (with [safety] people set to around).
+margin = 0.15
+avoid_margin = 0.30
+avoid_person_margin = 0.30
+front_x = 0.45
+rear_x = 0.10
+
+[lidar]
+# The optional LD06 lidar (LDROBOT: all round, 10 scans a second, to 12 m) on the phone's
+# USB through a powered OTG hub, with the VESC (README, "The lidar"). Its points are
+# obstacles as the camera's are, so the car also brakes for walls, posts and kerbs the
+# camera does not know, and when reversing. It adds to the camera and never replaces it:
+# without camera frames the car does not drive. "auto" (shipped): used when one is plugged
+# in; one that was there and is lost holds the car at lost_speed until the emergency stop
+# is engaged and released (then it drives on the camera alone, as without one). "on": the
+# car needs one (lost_speed without it, from the start). "off": not looked for.
+enabled = "auto"
+# Where it sits (m): its axis x ahead of the rear axle and y left of the centre line; the
+# scan plane height above the ground (lower things, a kerb, a fallen cone, pass under it).
+# yaw_deg: where its 0 degree mark points, degrees counter-clockwise from straight ahead
+# (check it with a box in front of the car and the website's scan). clockwise: the LD06
+# counts its angles clockwise seen from above (true); false for one mounted upside down.
+x = 0.25
+y = 0.0
+height = 0.19
+yaw_deg = 0.0
+clockwise = true
+# Points nearer than range_min (m: dust, the car's own mount) or farther than range_max
+# (m) are dropped, and those weaker than min_intensity (0 to 255; bright sunlight gives
+# weak false points: try 15 outdoors). Points inside the car's outline ([safety]) are
+# always dropped.
+range_min = 0.05
+range_max = 12.0
+min_intensity = 0
+# Directions not used, one "from..to" a line, in degrees counter-clockwise from straight
+# ahead (0 ahead, 90 left, -90 right, 180 behind), the sector going counter-clockwise from
+# "from" to "to": "150..-150" leaves out the back (posts of the phone's mount, a cable).
+mask = []
+# A scan older than timeout (s) is no scan. A lidar lost (unplugged, no power, its motor
+# stopped) limits the speed to lost_speed (m/s; 0 = do not move), as said above.
+timeout = 0.3
+lost_speed = 0.0
+
+[detector]
+# LibreYOLO9t (YOLOv9-T, COCO classes) run with TensorFlow Lite. The model is packed into the APK.
+# The least score (0..1) of an object the model finds.
+conf = 0.35
+# Classes to report; [] = all 80. "traffic cone"/"cone" come from the orange-colour detector.
+classes = ["person", "bicycle", "car", "motorcycle", "bus", "truck", "traffic light",
+           "stop sign", "dog", "cat", "traffic cone", "cone"]
+# A file with one class name per line, for a model trained on other classes ("" = COCO).
+# It must have one name per class of the model, or the model is refused; an empty file means COCO.
+class_names = ""
+# Where the model runs: "auto" tries the phone's NPU/TPU (NNAPI), then the GPU, then the CPU;
+# "npu", "gpu" or "cpu" use only that one (falling back to the CPU if it cannot load).
+# The screen and the website show which one is in use and its time per frame.
+accelerator = "auto"
+# CPU threads (when the model runs on the CPU).
+threads = 4
+# Frames per second at most.
+max_rate = 15.0
+# Where the phone sits on the car (m, from the rear axle and above the ground) and where its
+# back camera looks (yaw, + = left). Measure these: distances come from where an object
+# meets the ground in the picture and from its size; the height matters most (lens to
+# floor, to the centimetre: 1 cm off is 5 % on every ground distance).
+camera_x = 0.40
+camera_height = 0.20
+camera_yaw_deg = 0.0
+# Used only when the phone does not report them: the horizontal field of view (degrees),
+# and the tilt (degrees, down positive; normally learnt from gravity while the car stands
+# still, then held while it drives).
+hfov_deg = 66.0
+camera_pitch_deg = 0.0
+# Added to the tilt the phone measures (degrees, + = down): the lens's own tilt in the
+# phone, which gravity cannot see. Set it from the distance check (README, First drive):
+# a person at a known distance whose "ground" distance reads too short needs a negative
+# offset. 0 = none; -20..20.
+tilt_offset_deg = 0.0
+# An object is "in path" when within half_width + path_margin of the car's centre line
+# (person_margin for people) and nearer than in_path_range (m).
+half_width = 0.15
+path_margin = 0.15
+person_margin = 0.45
+in_path_range = 4.0
+# The orange-cone colour detector (HSV thresholds).
+cone_detector = true
+cone_hue_min = -8.0
+cone_hue_max = 28.0
+cone_sat_min = 0.55
+cone_val_min = 0.35
+cone_min_cells = 8
+cone_height = 0.45
+# Ignore orange blobs that do not stand on the ground (only while the tilt comes from gravity).
+cone_floor_check = true
+
+[audio]
+# Music and voice through the phone's speaker. Music goes in
+# Android/data/edu.ucsd.robocar/files/music/<mood>/ (idle, manual, cruise, caution, stopped, arrived).
+# At start: the volume (0..1), situation music, announcements, and announcements of what
+# the camera sees (the website switches them while running).
+volume = 0.6
+auto_music = true
+announcements = true
+announce_detections = true
+# The voice is the phone's text-to-speech engine; this is its language tag.
+voice = "en-us"
+# Speech speed, words per minute (165 is normal).
+speech_rate = 165
+# The phone website: http://<phone's Wi-Fi address>:8000
+listen = "0.0.0.0:8000"
+# The website's live camera view (/camera.mjpg, and /camera.jpg for one picture), with the
+# detector's boxes. The website has no password: ANYONE ON THE PHONE'S NETWORK CAN WATCH
+# THE CAMERA. false turns the view off (both addresses answer 404).
+camera_feed = true
+# Its pictures: width in pixels (80..1920; never more than the camera's), JPEG quality
+# (1..100), most pictures a second for all viewers together (0.1..30), and most viewers
+# at once (1..16; one more is told to try later). Each new frame is scaled and encoded
+# once, on the website's threads and only while someone watches, never on the camera's.
+camera_feed_width = 320
+camera_feed_quality = 70
+camera_feed_fps = 5.0
+camera_feed_viewers = 3
+
+[camera]
+# The phone's back camera. Stream size in the sensor's own orientation (the nearest one the
+# camera offers is used), and frames per second handed to the detector. The exposure is
+# kept to about one frame (67 ms at 15 fps), so moving things do not smear in the dark.
+width = 640
+height = 480
+fps = 15
+# The phone's flashlight (next to the camera) as a headlight: "auto" lights it when the
+# scene ahead is darker than torch_on_lux and puts it out when it is brighter than
+# torch_off_lux (lux, as the camera and the light sensor measure them), "on" lights it
+# whenever the camera runs, "off" never. It warms the phone and draws about a watt.
+# torch is the mode the app starts in: the website's Headlight buttons, the drive page's
+# button (or its L key) and the controller's Start switch it while the car runs, at once
+# and without reopening the camera (not remembered after a restart). These three keys
+# apply without a restart; the rest of [camera] waits for the next start.
+torch = "auto"
+torch_on_lux = 5.0
+torch_off_lux = 50.0
+
+[simulator]
+# Trying the app with the phone alone, no car: the car's own code drives a simulated car
+# through a simulated VESC, with a simulated GPS, gyroscope, accelerometer, compass and
+# barometer in place of the phone's. The camera stays real: a person in front of the phone
+# stops the simulated car. The button on the phone's screen and in the website's Simulator
+# section turn it on and off, only while no VESC is connected; turning it on or off engages
+# the emergency stop, and a VESC plugged in while simulating ends the simulation with the
+# emergency stop engaged.
+#
+# Simulate from the start (once the app has found no VESC on USB).
+enabled = false
+# The simulated GPS's error, m (about the 68 % radius of its fixes: a slowly wandering bias
+# and noise on each fix, once a second, as a phone in the open; 0: perfect fixes).
+gps_noise = 3.0
+# Where the simulated car starts, degrees (both or neither), and which way it faces,
+# degrees clockwise from north. Without them: the start of the route chosen on the website
+# when turning it on, else the phone's last GPS fix, facing the compass's heading (or north).
+# start_lat = 32.8812
+# start_lon = -117.2344
+# start_heading = 90.0
+# The simulated car: its speed's lag behind the command (s), its strongest acceleration
+# (m/s²; it brakes at up to 4 m/s²), its wheelbase (m). Its speed and steering come from the
+# [vesc] table, as the real car's.
+speed_lag = 0.2
+max_accel = 3.0
+wheelbase = 0.33
+# true: the real camera's detections go to the car, with the virtual obstacles (website:
+# "Person ahead", "Cone ahead", "Parked car ahead") added as the camera would see them.
+# false: the virtual obstacles alone, seen perfectly (the camera picture is still shown).
+real_camera = true
+# true: a simulated LD06 lidar on the simulated car, where [lidar] puts it. The website's
+# Simulator section puts it on and takes it off (as if unplugged), and adds walls that only
+# it sees.
+lidar = false

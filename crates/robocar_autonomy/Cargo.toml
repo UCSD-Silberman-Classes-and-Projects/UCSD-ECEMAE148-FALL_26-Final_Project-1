@@ -1,0 +1,11 @@
+[package]
+name = "robocar_autonomy"
+description = "Robocar autonomy: GPS geometry and route files, pure pursuit, clearance and the way around obstacles, the safety governor, camera geometry and the traffic-cone colour detector, and the audio policy. Unit-tested on any machine."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde_json = "1"
+unicode-normalization = "0.1"

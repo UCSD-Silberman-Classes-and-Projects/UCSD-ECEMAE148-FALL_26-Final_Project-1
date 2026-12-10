@@ -1,0 +1,44 @@
+[package]
+name = "robocar_android"
+description = "The robocar Android app: a NativeActivity in Rust (no Java), on the phone's camera, GNSS and sensors, driving the VESC over USB."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+# Loaded by android.app.NativeActivity (android.app.lib_name = "robocar_android").
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+# Everything that runs on any machine: the pure logic of the app (USB descriptors, the
+# GNSS fix conversion, the gamepad mapping, the text rendering, the address list), which
+# `cargo test -p robocar_android` checks on the host.
+[dependencies]
+robocar_core.workspace = true
+# The simulated car (the [simulator] table, and on the phone the simulator itself).
+robocar_sim.workspace = true
+# robocar.toml: its tables split and loaded as the website checks them, the [camera] table.
+robocar_config.workspace = true
+# The LD06 lidar's packets (app/lidar.rs).
+robocar_hw.workspace = true
+font8x8 = { version = "0.3", default-features = false }
+libc.workspace = true
+log.workspace = true
+
+# The app itself: only built for the phone.
+[target.'cfg(target_os = "android")'.dependencies]
+robocar_autonomy.workspace = true
+robocar_vision.workspace = true
+robocar_audio.workspace = true
+android-activity = { version = "0.6.1", features = ["native-activity"] }
+android_logger = { version = "0.15", default-features = false }
+image = { version = "0.25", default-features = false }
+jni = "0.22.4"
+ndk = { version = "0.9", default-features = false }
+# media: Camera2, AImageReader, ASensorManager, ALooper (camera2ndk is linked in media/camera.rs).
+ndk-sys = { version = "0.6", features = ["media"] }
+
+[dev-dependencies]
+# The tests parse robocar.toml's tables.
+toml.workspace = true

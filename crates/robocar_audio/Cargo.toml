@@ -1,0 +1,37 @@
+[package]
+name = "robocar_audio"
+description = "robocar-audio: situation music, voice announcements and the phone website (music, volume, text-to-speech, driving, routes, emergency stop). Based on github.com/ebeutz/Autonomous-Robocar-Sound."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# A library only: the Android app (robocar_android) runs it.
+
+[dependencies]
+robocar_autonomy.workspace = true
+robocar_core.workspace = true
+form_urlencoded = "1.2"
+# The website's camera view (camera.rs): the labels on its pictures, and the JPEG encoder
+# (the `jpeg` feature; the app had `image` without it).
+font8x8 = { version = "0.3", default-features = false }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+log.workspace = true
+# rodio plays through cpal, which on Android uses AAudio (through the `ndk` crate, no C++
+# and no oboe) and on Linux ALSA.
+rodio = { version = "0.23", default-features = false, features = ["playback", "mp3", "vorbis", "wav", "flac"] }
+serde.workspace = true
+serde_json = "1"
+tiny_http = "0.12"
+toml.workspace = true
+# The Settings page (settings/edit.rs): values changed in robocar.toml in place, its
+# comments and layout kept. Already in the lock file (MIT or Apache-2.0).
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
+
+[dev-dependencies]
+# The website against the real car and the app's simulator (examples/web_sim.rs).
+robocar_sim.workspace = true
+# The settings page against the loaders the app uses (examples/web_sim.rs, tests/settings.rs).
+robocar_config.workspace = true
+# setrlimit, to run the website out of file descriptors (tests/website_resources.rs).
+libc.workspace = true
